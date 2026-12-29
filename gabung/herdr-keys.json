@@ -1,0 +1,9 @@
+{
+  "layout:deck-live": {
+    "cmd-b": "deck-live.left",
+    "cmd-j": "deck-live.right",
+    "cmd-alt-1": "deck-live.files",
+    "cmd-alt-2": "deck-live.git",
+    "cmd-alt-3": "deck-live.agent"
+  }
+}
