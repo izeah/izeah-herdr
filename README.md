@@ -30,24 +30,8 @@ Installer menyalin file lama yang berbeda ke `~/.config/herdr-app-backup/`, lalu
 
 Yang perlu diketahui: hook meneruskan izin dan pertanyaan Claude ke Inbox. Pembaca kuota mengambil token Claude dari Keychain macOS dan hanya mengirimnya ke `api.anthropic.com`. Di luar macOS, kuota dari pembaca itu tidak tersedia.
 
-Yang sengaja tidak disimpan: isi Inbox, riwayat worker, catatan biaya, dan daftar mesin SSH.
+## Credits
 
-## Perbarui repo ini
+Tema ini terinspirasi dari [herdr-deck](https://github.com/AlphaNoxLuna/herdr-deck) karya [AlphaNoxLuna](https://github.com/AlphaNoxLuna). Repo ini bukan fork, tapi sebagian kodenya berasal dari herdr-deck dan sudah diubah, dipakai di bawah [lisensi MIT](https://github.com/AlphaNoxLuna/herdr-deck/blob/main/LICENSE). Salinan lisensinya ada di [LICENSE-herdr-deck](LICENSE-herdr-deck).
 
-Setelah tema diubah di Herdr:
-
-```sh
-python3 pasang.py ambil
-git add -A && git commit -m "Perbarui tema" && git push
-```
-
-## Tes
-
-```sh
-cd ~/.config/herdr-app
-for t in changes git hub summary workers; do python3 hub/test_$t.py; done
-node hub/test_ui.mjs
-herdr-app check mods/deck-live
-```
-
-Dikembangkan dari layout komunitas "Deck" untuk Herdr (herdr.dev/layouts); hak atas bagian aslinya tetap milik pembuatnya.
+Terima kasih, AlphaNoxLuna!
