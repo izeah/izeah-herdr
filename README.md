@@ -35,3 +35,7 @@ Yang perlu diketahui: hook meneruskan izin dan pertanyaan Claude ke Inbox. Pemba
 Tema ini terinspirasi dari [herdr-deck](https://github.com/AlphaNoxLuna/herdr-deck) karya [AlphaNoxLuna](https://github.com/AlphaNoxLuna). Repo ini bukan fork, tapi sebagian kodenya berasal dari herdr-deck dan sudah diubah, dipakai di bawah [lisensi MIT](https://github.com/AlphaNoxLuna/herdr-deck/blob/main/LICENSE). Salinan lisensinya ada di [LICENSE-herdr-deck](LICENSE-herdr-deck).
 
 Terima kasih, AlphaNoxLuna!
+
+## Lisensi
+
+[MIT](LICENSE) © 2026 Izeah. Bagian yang berasal dari herdr-deck tetap © 2026 AlphaNoxLuna, juga [MIT](LICENSE-herdr-deck).
