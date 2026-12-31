@@ -101,3 +101,14 @@ console.log('ok')
   assert.equal(nextStep({ word: 'gabut', said: '' }), 'Menunggu prompt darimu')
   console.log('ok next step')
 }
+{
+  const { dragOver, landing } = await import('../mods/deck-live/lib/order.js')
+  assert.deepEqual(dragOver(['a', 'b', 'c'], 'a', 'b', true), ['b', 'a', 'c'])
+  assert.equal(dragOver(['a', 'b', 'c'], 'a', 'b', false), null) // not past its middle yet
+  // Lands where it was dropped, past a tab the list doesn't show ("x"), whichever way it went.
+  const move = (all, id, index) => { const r = all.filter((y) => y !== id); r.splice(index - 1, 0, id); return r.filter((y) => y !== 'x') }
+  const all = ['a', 'x', 'b', 'c']
+  for (const [id, order] of [['a', ['b', 'a', 'c']], ['a', ['b', 'c', 'a']], ['c', ['c', 'a', 'b']], ['c', ['a', 'c', 'b']], ['b', ['b', 'a', 'c']]]) assert.deepEqual(move(all, id, landing(all, order, id)), order)
+  assert.deepEqual(move(['a', 'c'], 'c', landing(['a', 'c'], ['c', 'b', 'a'], 'c')), ['c', 'a']) // "b" closed meanwhile
+  assert.equal(landing(['a'], ['b', 'a'], 'b'), 0)
+}

@@ -1,6 +1,6 @@
 // The left column's one list: every space, folding, with the agents of its tabs inside (helpers under
-// the agent that started them). Spaces drag within their machine. A machine shows only when there is
-// something to do about it: it's offline, or has no space yet.
+// the agent that started them). Spaces drag within their machine, tabs (an agent with its helpers) within
+// their space. A machine shows only when there is something to do about it: it's offline, or has no space yet.
 import { div } from 'gpui-kit'
 import { h_flex, v_flex } from 'gpui-base'
 import { spaces, machines, panes, run, exec, home, openOverlay, setAgentOrder, window, checking } from 'herdr'
@@ -13,7 +13,7 @@ import { items } from './hub.js'
 import { wordOf } from './lib/work.js'
 import { agentTitle, agentElapsed, groupHelpers } from './lib/board.js'
 import { osKind, shortPath } from './lib/format.js'
-import { dragOver } from './lib/order.js'
+import { dragOver, landing } from './lib/order.js'
 
 const PLAIN_BRANCHES = new Set(['main', 'master'])
 
@@ -59,8 +59,14 @@ export class Tree {
     cx.notify()
   }
 
-  // Drag a space within its machine. It moves past another once the pointer crosses that one's
-  // middle; dropping keeps the order.
+  // Drag a space within its machine, or a tab within its space (`group`). It moves past another once
+  // the pointer crosses that one's middle; dropping keeps the order.
+
+  /** The button went down on a row: maybe a drag. `space` is a tab's; a space has none. */
+  grab(id, group, space = null) {
+    this.drag = { id, group, space, order: null, at: null, started: false }
+    this.dropped = false
+  }
 
   /** The pointer moved anywhere: a drag starts past a few px, and ends if the button was let go outside. */
   moved(e, cx) {
@@ -72,9 +78,9 @@ export class Tree {
     if (Math.abs(e.position.x - d.at.x) + Math.abs(e.position.y - d.at.y) > 3) { d.started = true; cx.notify() }
   }
 
-  over(target, machine, ids, e, cx) {
+  over(target, group, ids, e, cx) {
     const d = this.drag
-    if (!d?.started || d.machine !== machine) return
+    if (!d?.started || d.group !== group) return
     const next = dragOver(d.order ?? ids, d.id, target, e.local_position.y > e.bounds.height / 2)
     if (next) { d.order = next; cx.notify() }
   }
@@ -83,31 +89,30 @@ export class Tree {
     const d = this.drag
     this.drag = null
     if (!d) return
-    this.dropped = d.started
+    this.dropped = Boolean(d.order)
     if (d.order) {
-      // space.move takes a place among every space and stays inside the machine's block.
-      const all = spaces()
-      const mine = all.filter((s) => (s.machine ?? null) === d.machine).map((s) => s.id)
-      const index = all.findIndex((s) => s.id === mine[d.order.indexOf(d.id)])
-      if (index >= 0) run('space.move', { id: d.id, index: index + 1 })
+      const all = d.space ? spaces().find((s) => s.id === d.space)?.tabs ?? [] : spaces()
+      const index = landing(all.map((x) => x.id), d.order, d.id)
+      if (index) run(d.space ? 'tab.move' : 'space.move', { id: d.id, index })
     }
     cx.notify()
   }
 
-  /** A click that ends a drag isn't one. */
+  /** A click that moved a row isn't one; a click with an unsteady hand is. */
   clicked() {
-    return !this.dropped && !this.drag?.started
+    return !this.dropped && !this.drag?.order
   }
 
   spaceRow(t, s, ids, { count, waiting, folded }) {
     const branch = s.branch && !PLAIN_BRANCHES.has(s.branch) ? s.branch : null
     const machine = s.machine ?? null
+    const group = `machine:${machine ?? ''}`
     return h_flex().id(`sp-${s.id}`).h(30).mx(6).pl(4).pr(8).gap(8).flex_none().items_center().rounded(6).cursor_pointer()
       .hover((st) => st.bg(t.hover))
       .when(this.drag?.started && this.drag.id === s.id, (el) => el.opacity(0.4))
       .tooltip(s.folder || s.name)
-      .on_mouse_down('left', () => { this.drag = { id: s.id, machine, order: null, at: null, started: false }; this.dropped = false })
-      .on_mouse_move((e, cx) => this.over(s.id, machine, ids, e, cx))
+      .on_mouse_down('left', () => this.grab(s.id, group))
+      .on_mouse_move((e, cx) => this.over(s.id, group, ids, e, cx))
       .on_click((e, cx) => {
         if (!this.clicked()) return
         if (e.click_count === 2) return run('space.rename', { id: s.id })
@@ -140,7 +145,7 @@ export class Tree {
       .pl(26 + 16 * lines.length)
       .bg(selected ? t.selected : '#00000000').hover((s) => s.bg(selected ? t.selected : t.hover)).cursor_pointer()
       .tooltip(`${title}\n${a.cwd ?? ''}\n${a.address}`)
-      .on_click((_e, cx) => { pickAgent(a); cx.notify() })
+      .on_click((_e, cx) => { if (!this.clicked()) return; pickAgent(a); cx.notify() })
       .when(Boolean(a.pane), (el) => el.on_mouse_down('right', (_e, cx) => {
         cx.stop_propagation()
         openAgentMenu({ name: title, tab: a.tab, pane: a.pane, alone: !a.pane_name && panes().filter((p) => p.tab === a.tab).length === 1, busy: ['kerja', 'putusan'].includes(wordOf(a, items(), Date.now())) })
@@ -170,12 +175,21 @@ export class Tree {
     return h_flex().id(`tree-tab-${tab.id}`).relative().h(28).mx(6).pl(26).pr(8).gap(9).flex_none().items_center().rounded(7).cursor_pointer()
       .bg(on ? t.selected : '#00000000').hover((st) => st.bg(on ? t.selected : t.hover))
       .tooltip(pane?.cwd ?? name)
-      .on_click(() => { showMain(); if (pane) run('pane.focus', { pane: pane.pane }) })
+      .on_click(() => { if (!this.clicked()) return; showMain(); if (pane) run('pane.focus', { pane: pane.pane }) })
       .on_mouse_down('right', (_e, cx) => { cx.stop_propagation(); openAgentMenu({ name, tab: tab.id, alone: true, agent: false }) })
       .when(on, (el) => el.child(div().absolute().left(-6).top(5).bottom(5).w(2).rounded(2).bg(t.accent)))
       .child(h_flex().size(18).flex_none().items_center().justify_center().text_color(t.dim).child(icon(pane?.mod ? 'file' : 'terminal', 13)))
       .child(div().flex_none().max_w(160).truncate().text_size(12.5).text_color(on ? t.foreground : t.fg2).child(name))
       .child(div().flex_1().min_w(0).truncate().font_family(MONO).text_size(11).text_color(t.dim).child(shortPath(pane?.cwd, home(), Boolean(s.machine), 32)))
+  }
+
+  /** A tab's rows as one piece to drag: its agents with their helpers, or its shell. */
+  tabUnit(s, id, ids, rows) {
+    return v_flex().id(`tree-unit-${id}`).flex_none()
+      .when(this.drag?.started && this.drag.id === id, (el) => el.opacity(0.4))
+      .on_mouse_down('left', () => this.grab(id, s.id, s.id))
+      .on_mouse_move((e, cx) => this.over(id, s.id, ids, e, cx))
+      .children(rows)
   }
 
   machineRow(t, m, cx) {
@@ -223,23 +237,28 @@ export class Tree {
     for (const m of hosts) {
       const ids = all.filter((s) => (s.machine ?? null) === m).map((s) => s.id)
       if (m && (!machineOnline(m) || !ids.length)) body.push(this.machineRow(t, m, cx))
-      const shownIds = d?.machine === m && d.order ? d.order : ids
+      const shownIds = d?.group === `machine:${m ?? ''}` && d.order ? d.order : ids
       for (const s of shownIds.map((id) => all.find((x) => x.id === id)).filter(Boolean)) {
         // A helper whose parent is gone, or one kept in a tab of its own elsewhere, still belongs under its parent if that lives.
         const mine = every.filter((a) => a.space === s.id && !(a.parent && known.has(a.parent)))
         const folded = Boolean(this.folded[s.id])
         body.push(this.spaceRow(t, s, ids, { count: mine.length, waiting: mine.reduce((n, a) => n + blockedUnder(a), 0), folded }))
-        for (const tab of s.tabs) {
+        // A tab with only a helper in it has no place of its own: the helper is under its parent.
+        const tabs = s.tabs.filter((tab) => mine.some((a) => a.tab === tab.id) || !every.some((a) => a.tab === tab.id))
+        const tabIds = tabs.map((tab) => tab.id)
+        const placed = d?.group === s.id && d.order ? d.order.map((id) => tabs.find((x) => x.id === id)).filter(Boolean) : tabs
+        for (const tab of placed) {
           const here = mine.filter((a) => a.tab === tab.id)
           if (folded) { order.push(...here.map((a) => a.address)); continue }
-          for (const a of here) {
+          const rows = here.flatMap((a) => {
             order.push(a.address)
-            body.push(this.agentRow(t, a, { selected: a.address === sel, now }), ...helpers(a, [], 0))
-          }
-          if (!here.length && !every.some((a) => a.tab === tab.id)) {
+            return [this.agentRow(t, a, { selected: a.address === sel, now }), ...helpers(a, [], 0)]
+          })
+          if (!here.length) {
             const inTab = paneList.filter((p) => p.tab === tab.id)
-            body.push(this.tabRow(t, s, tab, inTab.find((p) => p.focused) ?? inTab[0]))
+            rows.push(this.tabRow(t, s, tab, inTab.find((p) => p.focused) ?? inTab[0]))
           }
+          body.push(this.tabUnit(s, tab.id, tabIds, rows))
         }
         if (!folded) body.push(div().h(6).flex_none())
       }

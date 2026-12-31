@@ -17,6 +17,13 @@ export function dragOver(ids, id, over, below) {
   return next
 }
 
+/** The place (from 1) `space.move` and `tab.move` take to land `id` where `order` has it; `all` may hold ones the list doesn't show. 0: gone. */
+export function landing(all, order, id) {
+  const now = all.filter((x) => order.includes(x))
+  const next = order.filter((x) => all.includes(x))
+  return all.indexOf(now[next.indexOf(id)]) + 1
+}
+
 const machineKey = (machine) => machine ?? ''
 
 /**
